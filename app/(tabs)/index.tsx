@@ -692,14 +692,15 @@ function InspectorPanel({ node, attachedScript, nodeResult, onClose, onDelete, o
   onUpdateNode: (updates: Partial<GraphNode>) => void;
 }) {
   const def = NODE_DEFINITIONS.find(d => d.type === node.type);
-  if (!def) return null;
-  const catColor = CAT_COLOR[def.category] || Colors.textDim;
+  const catColor = def ? CAT_COLOR[def.category] || Colors.textDim : Colors.textDim;
   const bpColor = '#FF4081';
   const scriptLangColor: Record<ScriptLang, string> = { javascript: '#F0DB4F', python: '#3776AB', recording: Colors.error };
   const [editingLabel, setEditingLabel] = useState(false);
-  const [labelVal, setLabelVal] = useState(node.label || def.label);
+  const [labelVal, setLabelVal] = useState(node.label || def?.label || '');
   const [editingConfig, setEditingConfig] = useState(false);
   const [configText, setConfigText] = useState(Object.entries(node.config || {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
+
+  if (!def) return null;
 
   return (
     <View style={styles.inspector}>
@@ -752,7 +753,7 @@ function InspectorPanel({ node, attachedScript, nodeResult, onClose, onDelete, o
             )}
           </View>
 
-          {/* Breakpoint toggle */}}
+          {/* Breakpoint toggle */}
           <Pressable onPress={onToggleBreakpoint}
             style={[styles.inspBpToggle, node.isBreakpoint && styles.inspBpToggleActive]}>
             <MaterialCommunityIcons name="debug-step-over" size={15}
@@ -1016,18 +1017,18 @@ export default function GraphScreen() {
   const {
     graphNodes, graphEdges, isRunning, isPaused,
     setIsRunning, setIsPaused, addGraphNode, updateNodeStatus,
-    removeGraphNode, graphMode, setGraphMode, addNotification,
+    removeGraphNode, updateGraphNode, graphMode, setGraphMode, addNotification,
     isPipelineRunning, startPipeline, stopPipeline, pipelineLogs,
     projectIdea, selectedModelUrl, currentNodeId, executionStep,
     scripts, selectors, recordings, webViewBridge,
   } = useApp();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
-  const [showAI, setShowAI] = useState(false);
-  const [showLogs, setShowLogs] = useState(false);
-  const [showLib, setShowLib] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [showAdd, setShowAdd] = useState<boolean>(false);
+  const [showAI, setShowAI] = useState<boolean>(false);
+  const [showLogs, setShowLogs] = useState<boolean>(false);
+  const [showLib, setShowLib] = useState<boolean>(false);
+  const [showHistory, setShowHistory] = useState<boolean>(false);
   const [loopExpanded, setLoopExpanded] = useState(true);
   const [isDryRun, setIsDryRun] = useState(false);
   const [localStep, setLocalStep] = useState(0);
@@ -1036,7 +1037,7 @@ export default function GraphScreen() {
   const [execSpeed, setExecSpeed] = useState<ExecSpeed>('normal');
   const [zoom, setZoom] = useState(1);
   const [nodeSearch, setNodeSearch] = useState('');
-  const [showNodeSearch, setShowNodeSearch] = useState(false);
+  const [showNodeSearch, setShowNodeSearch] = useState<boolean>(false);
   const [nodeResults, setNodeResults] = useState<Record<string, NodeResult>>({});
 
   // Script attachment state
@@ -1354,7 +1355,7 @@ export default function GraphScreen() {
             <MaterialCommunityIcons name="console" size={15} color={showLogs ? Colors.primary : Colors.textMuted} />
           </Pressable>
           {effectivelyRunning && !isPipelineRunning && !breakpointHit && (
-            <Pressable onPress={() => setIsPaused(v => !v)} style={[styles.hBtn, { backgroundColor: Colors.warning + '20' }]}>
+            <Pressable onPress={() => setIsPaused(!isPaused)} style={[styles.hBtn, { backgroundColor: Colors.warning + '20' }]}>
               <MaterialCommunityIcons name={isPaused ? 'play' : 'pause'} size={15} color={Colors.warning} />
             </Pressable>
           )}

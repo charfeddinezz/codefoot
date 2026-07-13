@@ -118,7 +118,7 @@ export default function NodePalette({ onAddNode, onClose }: Props) {
         ))}
         {filtered.length === 0 && (
           <View style={styles.empty}>
-            <Text style={styles.emptyText}>لا نتائج لـ "{search}"</Text>
+            <Text style={styles.emptyText}>لا نتائج لـ &quot;{search}&quot;</Text>
           </View>
         )}
       </ScrollView>

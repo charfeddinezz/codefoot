@@ -45,10 +45,10 @@ export default function BrowserScreen() {
   const [pickerActive, setPickerActive] = useState(false);
   const [selectedSelectors, setSelectedSelectors] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [waitPanel, setWaitPanel] = useState(false);
+  const [waitPanel, setWaitPanel] = useState<boolean>(false);
   const [waitSelector, setWaitSelector] = useState("button[aria-label='Stop']");
-  const [waitActive, setWaitActive] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(true);
+  const [waitActive, setWaitActive] = useState<boolean>(false);
+  const [headerVisible, setHeaderVisible] = useState<boolean>(true);
   const [headlessLogs, setHeadlessLogs] = useState<{ time: string; type: string; msg: string }[]>([]);
   const headlessCursorAnim = useRef(new Animated.Value(1)).current;
   const [pageTitle, setPageTitle] = useState('');
@@ -643,7 +643,7 @@ export default function BrowserScreen() {
         </Pressable>
 
         <Pressable
-          onPress={() => setHeadlessMode(v => !v)}
+          onPress={() => setHeadlessMode(!headlessMode)}
           style={[styles.toolBtn, headlessMode && styles.toolBtnActive]}>
           <MaterialCommunityIcons name="eye-off-outline" size={18} color={headlessMode ? Colors.accent : Colors.textMuted} />
           <Text style={[styles.toolLabel, headlessMode && { color: Colors.accent }]}>Headless</Text>

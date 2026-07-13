@@ -1,7 +1,7 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, FlatList,
-  TextInput, Modal, ScrollView, Animated, Platform,
+  TextInput, Modal, ScrollView, Platform,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,7 +48,6 @@ function TaskCard({
 }) {
   const statusCfg = STATUS_CONFIG[task.status];
   const priorityCfg = PRIORITY_CONFIG[task.priority];
-  const isRunning = task.status === 'running';
 
   return (
     <Pressable
@@ -223,13 +222,21 @@ export default function TasksScreen() {
   const [needsApproval, setNeedsApproval] = useState(false);
   const [newEstimate, setNewEstimate] = useState('');
   const [showPipelineLogs, setShowPipelineLogs] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [recurrence, setRecurrence] = useState<'hourly' | 'daily' | 'weekly'>('daily');
+  const [schedule, setSchedule] = useState('');
+  const [trigger, setTrigger] = useState<'manual' | 'github' | 'jira' | 'webhook'>('manual');
+  const [cpuUsage, setCpuUsage] = useState('30');
+  const [memoryUsage, setMemoryUsage] = useState('40');
 
   const filtered = tasks
     .filter(t => {
       const matchesFilter = filter === 'all' || t.status === filter;
       const matchesSearch = !searchQuery.trim() || [t.title, t.description, ...(t.files || [])]
         .some(field => String(field || '').toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesFilter && matchesSearch;
+      const matchesArchived = showArchived ? true : !t.archived;
+      return matchesFilter && matchesSearch && matchesArchived;
     })
     .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
 
@@ -253,9 +260,13 @@ export default function TasksScreen() {
       requiresApproval: needsApproval,
       approvalPending: needsApproval,
       estimatedMinutes: newEstimate ? parseInt(newEstimate) : undefined,
+      recurrence,
+      schedule: schedule || undefined,
+      resourceUsage: { cpu: Number(cpuUsage) || 30, memory: Number(memoryUsage) || 40 },
+      trigger,
     });
     setNewTitle(''); setNewDesc(''); setNewPriority('medium');
-    setNeedsApproval(false); setNewEstimate('');
+    setNeedsApproval(false); setNewEstimate(''); setSchedule(''); setCpuUsage('30'); setMemoryUsage('40'); setRecurrence('daily'); setTrigger('manual');
     setShowAdd(false);
     addNotification({ type: 'info', title: 'تمت إضافة مهمة', message: newTitle, screen: 'tasks' });
   };
@@ -264,8 +275,6 @@ export default function TasksScreen() {
     approveTask(id);
     addNotification({ type: 'success', title: 'تمت الموافقة', message: 'تم بدء التنفيذ', screen: 'tasks' });
   };
-
-  const pipelineTaskLogs = pipelineLogs.filter(l => ['n8', 'n9', 'n16'].includes(l.nodeId));
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -289,6 +298,9 @@ export default function TasksScreen() {
               <MaterialCommunityIcons name="trash-can-outline" size={15} color={Colors.error} />
             </Pressable>
           )}
+          <Pressable onPress={() => setShowArchived(v => !v)} style={[styles.viewBtn, showArchived && styles.viewBtnActive]}>
+            <MaterialCommunityIcons name={showArchived ? 'archive-arrow-down' : 'archive-arrow-up'} size={17} color={showArchived ? Colors.primary : Colors.textMuted} />
+          </Pressable>
           <Pressable
             onPress={() => setViewMode(v => v === 'list' ? 'kanban' : v === 'kanban' ? 'gantt' : 'list')}
             style={styles.viewBtn}
@@ -323,7 +335,7 @@ export default function TasksScreen() {
       </View>
       {searchQuery.trim().length > 0 && (
         <View style={styles.searchInfoBadge}>
-          <Text style={styles.searchInfoText}>{filtered.length} نتيجة لـ "{searchQuery.trim()}"</Text>
+          <Text style={styles.searchInfoText}>نتيجة لـ “{searchQuery.trim()}” • {filtered.length}</Text>
         </View>
       )}
 
@@ -566,6 +578,8 @@ export default function TasksScreen() {
                   <View style={[styles.statusBadge, { backgroundColor: STATUS_CONFIG[selectedTask.status].color + '20', borderColor: STATUS_CONFIG[selectedTask.status].color + '50' }]}>
                     <Text style={[styles.statusBadgeText, { color: STATUS_CONFIG[selectedTask.status].color }]}>{STATUS_CONFIG[selectedTask.status].label}</Text>
                   </View>
+                  {selectedTask.recurrence ? <View style={styles.priorityBadge}><Text style={styles.priorityBadgeText}>تكرار {selectedTask.recurrence}</Text></View> : null}
+                  {selectedTask.resourceUsage ? <View style={styles.priorityBadge}><Text style={styles.priorityBadgeText}>CPU {selectedTask.resourceUsage.cpu}% • MEM {selectedTask.resourceUsage.memory}%</Text></View> : null}
                   <View style={[styles.priorityBadge, { backgroundColor: PRIORITY_CONFIG[selectedTask.priority].color + '15' }]}>
                     <Text style={[styles.priorityBadgeText, { color: PRIORITY_CONFIG[selectedTask.priority].color }]}>{PRIORITY_CONFIG[selectedTask.priority].label}</Text>
                   </View>
@@ -662,11 +676,53 @@ export default function TasksScreen() {
                   style={styles.input} keyboardType="numeric" />
               </View>
             </View>
+            <Pressable onPress={() => setShowAdvanced(v => !v)} style={[styles.approvalToggle, showAdvanced && styles.approvalToggleActive]}>
+              <MaterialCommunityIcons name={showAdvanced ? 'tune' : 'tune-variant'} size={18} color={showAdvanced ? Colors.primary : Colors.textDim} />
+              <Text style={[styles.approvalToggleText, showAdvanced && { color: Colors.primary }]}>إعدادات متقدمة</Text>
+            </Pressable>
+            {showAdvanced && (
+              <View style={styles.advancedBox}>
+                <View style={styles.formField}>
+                  <Text style={styles.fieldLabel}>التكرار</Text>
+                  <View style={styles.priorityRow}>
+                    {(['hourly', 'daily', 'weekly'] as const).map(opt => (
+                      <Pressable key={opt} onPress={() => setRecurrence(opt)} style={[styles.priorityChip, recurrence === opt && { backgroundColor: Colors.primaryDim, borderColor: Colors.primary }]}> 
+                        <Text style={[styles.priorityChipText, recurrence === opt && { color: Colors.primary }]}>{opt}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+                <View style={styles.formField}>
+                  <Text style={styles.fieldLabel}>الجدول</Text>
+                  <TextInput value={schedule} onChangeText={setSchedule} placeholder="كل ساعة / يومياً / أسبوعياً" style={styles.input} />
+                </View>
+                <View style={styles.formField}>
+                  <Text style={styles.fieldLabel}>المشغل</Text>
+                  <View style={styles.priorityRow}>
+                    {(['manual', 'github', 'jira', 'webhook'] as const).map(opt => (
+                      <Pressable key={opt} onPress={() => setTrigger(opt)} style={[styles.priorityChip, trigger === opt && { backgroundColor: Colors.accentDim, borderColor: Colors.accent }]}> 
+                        <Text style={[styles.priorityChipText, trigger === opt && { color: Colors.accent }]}>{opt}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+                <View style={styles.formRow}>
+                  <View style={[styles.formField, { flex: 1 }]}> 
+                    <Text style={styles.fieldLabel}>CPU %</Text>
+                    <TextInput value={cpuUsage} onChangeText={setCpuUsage} keyboardType="numeric" style={styles.input} />
+                  </View>
+                  <View style={[styles.formField, { flex: 1 }]}> 
+                    <Text style={styles.fieldLabel}>Memory %</Text>
+                    <TextInput value={memoryUsage} onChangeText={setMemoryUsage} keyboardType="numeric" style={styles.input} />
+                  </View>
+                </View>
+              </View>
+            )}
             <Pressable onPress={() => setNeedsApproval(v => !v)}
               style={[styles.approvalToggle, needsApproval && styles.approvalToggleActive]}>
               <MaterialCommunityIcons name={needsApproval ? 'checkbox-marked' : 'checkbox-blank-outline'}
                 size={18} color={needsApproval ? Colors.primary : Colors.textDim} />
-              <Text style={[styles.approvalToggleText, needsApproval && { color: Colors.primary }]}>
+              <Text style={[styles.approvalToggleText, needsApproval && { color: Colors.primary }]}> 
                 تتطلب موافقة بشرية قبل التنفيذ
               </Text>
             </Pressable>
@@ -703,6 +759,7 @@ const styles = StyleSheet.create({
   pipelineDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: Colors.running },
   pipelineBtnText: { color: Colors.running, fontSize: FontSize.xs, fontWeight: '700' },
   viewBtn: { padding: Spacing.sm, borderRadius: Radius.sm, backgroundColor: Colors.surface2 },
+  viewBtnActive: { backgroundColor: Colors.primaryDim, borderWidth: 1, borderColor: Colors.primary + '40' },
   addBtn: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
     backgroundColor: Colors.primary, borderRadius: Radius.md,
@@ -970,6 +1027,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
     padding: Spacing.md, borderRadius: Radius.md, backgroundColor: Colors.surface2,
     borderWidth: 1, borderColor: Colors.border,
+  },
+  advancedBox: {
+    backgroundColor: Colors.bg, borderRadius: Radius.md, padding: Spacing.md,
+    borderWidth: 1, borderColor: Colors.border, gap: Spacing.sm,
   },
   approvalToggleActive: { backgroundColor: Colors.primaryDim, borderColor: Colors.primary },
   approvalToggleText: { color: Colors.textMuted, fontSize: FontSize.sm },

@@ -96,6 +96,13 @@ export interface Task {
   requiresApproval?: boolean;
   approvalPending?: boolean;
   createdAt: string;
+  recurrence?: 'hourly' | 'daily' | 'weekly';
+  schedule?: string;
+  resourceUsage?: { cpu: number; memory: number };
+  trigger?: 'manual' | 'github' | 'jira' | 'webhook';
+  archived?: boolean;
+  retryCount?: number;
+  lastRunAt?: string;
 }
 
 export interface PendingChange {
@@ -366,30 +373,35 @@ export const INITIAL_TASKS: Task[] = [
     status: 'completed', files: ['README.md', 'plan.json'],
     prompt: 'خطط لتطبيق طقس بـ React يعرض درجة الحرارة والرياح والرطوبة',
     estimatedMinutes: 5, createdAt: '2026-06-28T10:00:00',
+    recurrence: 'daily', schedule: '09:00', resourceUsage: { cpu: 30, memory: 40 }, trigger: 'manual', archived: false,
   },
   {
     id: 't2', title: 'إنشاء هيكل المشروع', priority: 'high',
     description: 'إنشاء مجلدات وملفات أساسية',
     status: 'completed', files: ['src/App.jsx', 'src/index.js', 'package.json'],
     estimatedMinutes: 8, createdAt: '2026-06-28T10:15:00',
+    recurrence: 'weekly', schedule: 'Mon 10:15', resourceUsage: { cpu: 25, memory: 35 }, trigger: 'github', archived: true,
   },
   {
     id: 't3', title: 'تطوير مكون الطقس', priority: 'high',
     description: 'بناء واجهة عرض بيانات الطقس',
     status: 'running', files: ['src/components/WeatherCard.jsx', 'src/hooks/useWeather.js'],
     estimatedMinutes: 15, createdAt: '2026-06-28T10:30:00',
+    resourceUsage: { cpu: 60, memory: 70 }, trigger: 'webhook', retryCount: 1, lastRunAt: '2026-06-28T10:30:00',
   },
   {
     id: 't4', title: 'ربط API الطقس', priority: 'medium',
     description: 'تكامل مع OpenWeatherMap API',
     status: 'pending', files: ['src/services/weatherApi.js'],
     estimatedMinutes: 10, dependencies: ['t3'], createdAt: '2026-06-28T10:45:00',
+    recurrence: 'hourly', schedule: 'every hour', resourceUsage: { cpu: 45, memory: 55 }, trigger: 'jira',
   },
   {
     id: 't5', title: 'التصميم والتنسيق', priority: 'medium',
     description: 'إضافة CSS وتصميم متجاوب',
     status: 'pending', files: ['src/styles/main.css'],
     estimatedMinutes: 12, dependencies: ['t3'], createdAt: '2026-06-28T11:00:00',
+    resourceUsage: { cpu: 35, memory: 45 }, trigger: 'manual',
   },
   {
     id: 't6', title: 'الاختبارات والنشر', priority: 'low',
@@ -397,6 +409,7 @@ export const INITIAL_TASKS: Task[] = [
     status: 'pending', files: ['tests/', '.vercel.json'],
     requiresApproval: true, estimatedMinutes: 20,
     dependencies: ['t4', 't5'], createdAt: '2026-06-28T11:15:00',
+    recurrence: 'weekly', schedule: 'Friday 11:15', resourceUsage: { cpu: 50, memory: 65 }, trigger: 'github',
   },
 ];
 

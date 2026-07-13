@@ -31,13 +31,14 @@ const FIELD_HINTS: Record<string, string> = {
 
 export default function NodeInspector({ node, onClose, onDelete }: Props) {
   const def = NODE_DEFINITIONS.find(d => d.type === node.type);
-  if (!def) return null;
 
   const statusInfo = STATUS_LABELS[node.status || 'idle'];
   const [config, setConfig] = useState<Record<string, string>>(node.config || {});
   const [newKey, setNewKey] = useState('');
   const [newVal, setNewVal] = useState('');
   const [showAddField, setShowAddField] = useState(false);
+
+  if (!def) return null;
 
   const handleAddField = () => {
     if (!newKey.trim()) return;

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView,
   TextInput, Platform, Modal, Alert,
@@ -60,6 +60,11 @@ export default function WorkspaceScreen() {
   const [showNewProject, setShowNewProject] = useState(false);
   const [showGitHub, setShowGitHub] = useState(false);
   const [showImportGit, setShowImportGit] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [showBookmarks, setShowBookmarks] = useState(false);
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [lintIssues, setLintIssues] = useState<{line:number; message:string}[]>([]);
+  const [lastSavedAt, setLastSavedAt] = useState<string>('');
   const [newFileName, setNewFileName] = useState('');
   const [newFolderName, setNewFolderName] = useState('');
   const [newProjectName, setNewProjectName] = useState('');
@@ -219,6 +224,14 @@ export default function WorkspaceScreen() {
   const langIcon = LANG_ICON[ext] || 'file-outline';
   const lineCount = editorContent.split('\n').length;
   const charCount = editorContent.length;
+  const functionCount = useMemo(() => (editorContent.match(/function\s+\w+|const\s+\w+\s*=\s*\([^)]*\)\s*=>|async\s+\w+/g) || []).length, [editorContent]);
+  const commentCount = useMemo(() => (editorContent.match(/\/\/|\/\*|\*/g) || []).length, [editorContent]);
+  const fileStats = useMemo(() => ({
+    lines: lineCount,
+    functions: functionCount,
+    comments: commentCount,
+    ratio: lineCount > 0 ? Math.round((commentCount / lineCount) * 100) : 0,
+  }), [commentCount, functionCount, lineCount]);
 
   // Flat file list for rendering
   const flatFiles = useCallback((nodes: FileNode[], depth = 0): { node: FileNode; depth: number }[] => {
@@ -233,6 +246,22 @@ export default function WorkspaceScreen() {
   }, [expandedFolders]);
 
   const flatList = flatFiles(files);
+
+  const toggleBookmark = useCallback(() => {
+    if (!activeFile) return;
+    setBookmarks(prev => prev.includes(activeFile.id) ? prev.filter(id => id !== activeFile.id) : [...prev, activeFile.id]);
+  }, [activeFile]);
+
+  const runLint = useCallback(() => {
+    const issues = editorContent.split('\n').flatMap((line, index) => {
+      const suggestions: { line: number; message: string }[] = [];
+      if (line.includes('console.log')) suggestions.push({ line: index + 1, message: 'console.log يمكن استبداله بـ debugging أكثر وضوحاً' });
+      if (line.includes('TODO')) suggestions.push({ line: index + 1, message: 'يوجد TODO يحتاج مراجعة' });
+      return suggestions;
+    });
+    setLintIssues(issues.slice(0, 8));
+    addNotification({ type: 'info', title: 'Linter', message: `تم تحليل ${issues.length} مشكلة`, screen: 'workspace' });
+  }, [addNotification, editorContent]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -263,6 +292,12 @@ export default function WorkspaceScreen() {
           <Pressable onPress={() => setShowTheme(v => !v)} style={styles.hBtn}>
             <MaterialCommunityIcons name="palette" size={15} color={Colors.textMuted} />
           </Pressable>
+          <Pressable onPress={() => setShowStats(v => !v)} style={styles.hBtn}>
+            <MaterialCommunityIcons name="chart-box-outline" size={15} color={Colors.textMuted} />
+          </Pressable>
+          <Pressable onPress={() => setShowBookmarks(v => !v)} style={styles.hBtn}>
+            <MaterialCommunityIcons name="bookmark-outline" size={15} color={Colors.textMuted} />
+          </Pressable>
           <Pressable onPress={() => setShowGitHub(true)} style={styles.hBtn}>
             <MaterialCommunityIcons name="github" size={15} color={Colors.textMuted} />
           </Pressable>
@@ -277,6 +312,25 @@ export default function WorkspaceScreen() {
 
       {showNotif && <NotificationCenter notifications={notifications} onMarkRead={markNotificationRead} onClear={clearNotifications} onClose={() => setShowNotif(false)} />}
       {showTheme && <ThemeSwitcher current={themeName} onSelect={n => { setThemeName(n); setShowTheme(false); }} onClose={() => setShowTheme(false)} />}
+      {showStats && activeFile && (
+        <View style={styles.statsPanel}>
+          <View style={styles.statsHeader}><Text style={styles.statsTitle}>إحصائيات الملف</Text><Pressable onPress={() => setShowStats(false)}><MaterialCommunityIcons name="close" size={14} color={Colors.textDim} /></Pressable></View>
+          <Text style={styles.statsText}>الاسم: {activeFile.name}</Text>
+          <Text style={styles.statsText}>الأسطر: {fileStats.lines}</Text>
+          <Text style={styles.statsText}>الدوال: {fileStats.functions}</Text>
+          <Text style={styles.statsText}>التعليقات: {fileStats.comments}</Text>
+          <Text style={styles.statsText}>نسبة التعليقات: {fileStats.ratio}%</Text>
+        </View>
+      )}
+      {showBookmarks && (
+        <View style={styles.statsPanel}>
+          <View style={styles.statsHeader}><Text style={styles.statsTitle}>الإشارات المرجعية</Text><Pressable onPress={() => setShowBookmarks(false)}><MaterialCommunityIcons name="close" size={14} color={Colors.textDim} /></Pressable></View>
+          {bookmarks.length > 0 ? bookmarks.map(id => {
+            const file = files.find(f => f.id === id);
+            return file ? <Text key={id} style={styles.statsText}>• {file.name}</Text> : null;
+          }) : <Text style={styles.statsText}>لا توجد إشاراتBookmark</Text>}
+        </View>
+      )}
 
       {/* Pending panel */}
       {showPending && pendingChanges.length > 0 && (
@@ -373,7 +427,7 @@ export default function WorkspaceScreen() {
                     </Pressable>
                   ))}
                   <Pressable onPress={() => setShowStarterKits(true)} style={styles.starterKitRow}>
-                    <MaterialCommunityIcons name="package-variant-plus" size={14} color={Colors.accent} />
+                    <MaterialCommunityIcons name="package-variant" size={14} color={Colors.accent} />
                     <Text style={styles.starterKitRowText}>Starter Kit...</Text>
                   </Pressable>
                 </ScrollView>
@@ -469,7 +523,7 @@ export default function WorkspaceScreen() {
                       </Pressable>
                     ))
                   ) : searchQuery.length > 0 ? (
-                    <Text style={styles.searchNoResult}>لا نتائج لـ "{searchQuery}"</Text>
+                    <Text style={styles.searchNoResult}>لا نتائج لـ “{searchQuery}”</Text>
                   ) : null}
                 </ScrollView>
               </View>
@@ -592,6 +646,9 @@ export default function WorkspaceScreen() {
                 {activeFile.path.split('/').filter(Boolean).join(' › ')}
               </Text>
               <View style={{ flex: 1 }} />
+              <Pressable onPress={toggleBookmark} style={styles.filePathCopyBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <MaterialCommunityIcons name={bookmarks.includes(activeFile.id) ? 'bookmark' : 'bookmark-outline'} size={13} color={Colors.warning} />
+              </Pressable>
               <Pressable onPress={() => {
                 Clipboard.setStringAsync(activeFile.path);
                 addNotification({ type: 'success', title: 'نسخ المسار', message: activeFile.path, screen: 'workspace' });
@@ -613,6 +670,7 @@ export default function WorkspaceScreen() {
                   <Pressable onPress={() => {
                     updateFileContent(activeFile.id, editorContent);
                     setOpenTabs(prev => prev.map(t => t.id === activeFile.id ? { ...t, content: editorContent } : t));
+                    setLastSavedAt(new Date().toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }));
                     addNotification({ type: 'success', title: 'حفظ الملف', message: activeFile.name, screen: 'workspace' });
                     setShowSaveHint(false);
                   }} style={styles.saveBtn}>
@@ -642,6 +700,7 @@ export default function WorkspaceScreen() {
                       setShowSaveHint(text !== (activeFile.content || ''));
                     }
                   }}
+                  onBlur={() => { if (activeFile && editorContent !== (activeFile.content || '')) setShowSaveHint(true); }}
                   style={styles.codeInput} scrollEnabled={false}
                   textAlignVertical="top"
                 />
@@ -661,6 +720,10 @@ export default function WorkspaceScreen() {
                 <Pressable onPress={() => setShowNewProject(true)} style={styles.welcomeBtn}>
                   <MaterialCommunityIcons name="folder-plus" size={16} color={Colors.accent} />
                   <Text style={[styles.welcomeBtnText, { color: Colors.accent }]}>مشروع جديد</Text>
+                </Pressable>
+                <Pressable onPress={runLint} style={styles.welcomeBtn}>
+                  <MaterialCommunityIcons name="check-decagram-outline" size={16} color={Colors.primary} />
+                  <Text style={styles.welcomeBtnText}>Linter</Text>
                 </Pressable>
                 <Pressable onPress={() => setShowStarterKits(true)} style={styles.welcomeBtn}>
                   <MaterialCommunityIcons name="package-variant" size={16} color={Colors.success} />
@@ -706,6 +769,7 @@ export default function WorkspaceScreen() {
               <Text style={[styles.statusText, { color: Colors.warning }]}>{pendingChanges.length} معلق</Text>
             </>
           )}
+          {lastSavedAt ? (<><Text style={styles.statusSep}>•</Text><Text style={styles.statusText}>حفظ {lastSavedAt}</Text></>) : null}
         </View>
         <View style={styles.statusRight}>
           {activeFile && (
@@ -719,6 +783,7 @@ export default function WorkspaceScreen() {
             </>
           )}
           <Text style={styles.statusText}>UTF-8</Text>
+          {lintIssues.length > 0 && (<><Text style={styles.statusSep}>•</Text><Text style={[styles.statusText, { color: Colors.warning }]}>Lint {lintIssues.length}</Text></>)}
         </View>
       </View>
 
@@ -959,6 +1024,11 @@ const styles = StyleSheet.create({
 
   pendingPanel: { backgroundColor: Colors.warningDim, borderBottomWidth: 1, borderBottomColor: Colors.warning + '40' },
   pendingHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, paddingHorizontal: Spacing.lg, borderBottomWidth: 1, borderBottomColor: Colors.warning + '25' },
+  statsPanel: { backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border + '40', padding: Spacing.md, gap: 4 },
+  statsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: Spacing.xs },
+  statsTitle: { color: Colors.text, fontSize: FontSize.sm, fontWeight: '700' },
+  statsText: { color: Colors.textMuted, fontSize: FontSize.xs },
+  filePathCopyBtn: { padding: 2 },
   pendingTitle: { color: Colors.warning, fontSize: FontSize.sm, fontWeight: '700', flex: 1 },
   acceptAllBtn: { backgroundColor: Colors.successDim, borderRadius: Radius.sm, paddingHorizontal: Spacing.md, paddingVertical: 3, borderWidth: 1, borderColor: Colors.success + '40' },
   acceptAllText: { color: Colors.success, fontSize: FontSize.xs, fontWeight: '700' },

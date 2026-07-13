@@ -37,6 +37,30 @@ const TEMPLATES = [
     nodes: ['trigger', 'run_tests', 'condition', 'ask_human', 'deploy', 'send_notification'],
     description: 'اختبار ونشر تلقائي مع موافقة بشرية',
   },
+  {
+    id: 'tpl5', label: 'معالجة بيانات متوازية',
+    icon: 'vector-arrange-below', color: '#FF6B35',
+    nodes: ['trigger', 'parallel', 'ai_model', 'ai_model', 'merge', 'db_query', 'send_notification'],
+    description: 'معالجة عقد متعددة بالتوازي مع دمج النتائج',
+  },
+  {
+    id: 'tpl6', label: 'تحويل البيانات الذكي',
+    icon: 'magic-wand', color: '#9C27B0',
+    nodes: ['trigger', 'ai_model', 'condition', 'ai_comparator', 'extract_text', 'create_file'],
+    description: 'تحويل النصوص بقوة الذكاء الاصطناعي',
+  },
+  {
+    id: 'tpl7', label: 'سير عمل التصريح البشري',
+    icon: 'account-multiple-check', color: '#4FC3F7',
+    nodes: ['trigger', 'ai_model', 'ask_human', 'condition', 'deploy', 'log'],
+    description: 'تنفيذ مع خطوة موافقة بشرية',
+  },
+  {
+    id: 'tpl8', label: 'المراقبة والتنبيهات',
+    icon: 'bell-alert-outline', color: '#FFB547',
+    nodes: ['trigger', 'db_query', 'condition', 'send_notification', 'log'],
+    description: 'مراقبة مستمرة مع إرسال تنبيهات',
+  },
 ];
 
 const SUGGESTIONS = [
